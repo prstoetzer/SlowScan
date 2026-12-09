@@ -101,7 +101,7 @@ final class AudioInput {
 
     private func allocateBuffers(channels: Int, frames: UInt32) {
         freeBuffers()
-        var list = AudioBufferList.allocate(maximumBuffers: channels)
+        let list = AudioBufferList.allocate(maximumBuffers: channels)
         for i in 0..<channels {
             let p = UnsafeMutablePointer<Float>.allocate(capacity: Int(frames))
             p.initialize(repeating: 0, count: Int(frames))
@@ -131,7 +131,7 @@ final class AudioInput {
     fileprivate func render(_ flags: UnsafeMutablePointer<AudioUnitRenderActionFlags>,
                             _ timeStamp: UnsafePointer<AudioTimeStamp>,
                             _ bus: UInt32, _ frames: UInt32) -> OSStatus {
-        guard let au = unit, var list = bufferList, let mix = mixBuffer else { return noErr }
+        guard let au = unit, let list = bufferList, let mix = mixBuffer else { return noErr }
         let n = min(frames, maxFrames)
         for i in 0..<list.count {
             list[i].mDataByteSize = n * 4

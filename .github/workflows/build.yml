@@ -50,14 +50,20 @@ jobs:
         run: .build/release/sstvcli selftest --rate 48000
 
       - name: Assemble SlowScan.app
+        env:
+          # The app uploaded from macos-26 is universal (arm64 + x86_64).
+          UNIVERSAL: ${{ matrix.os == 'macos-26' && '1' || '0' }}
         run: |
           Scripts/build-app.sh
+          lipo -archs build/SlowScan.app/Contents/MacOS/SlowScan
           plutil -lint build/SlowScan.app/Contents/Info.plist
           codesign --verify --strict --verbose=2 build/SlowScan.app
           codesign --display --entitlements - build/SlowScan.app
 
       - name: Launch smoke test
         run: |
+          # Don't start listening, so no microphone prompt covers the window in the screenshot.
+          defaults write com.prstoetzer.SlowScan audio.listenOnLaunch -bool false
           open -n --stdout "$PWD/app.log" --stderr "$PWD/app.log" build/SlowScan.app
           for i in $(seq 1 20); do pgrep -x SlowScan > /dev/null && break; sleep 1; done
           sleep 20

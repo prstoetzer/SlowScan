@@ -1,5 +1,7 @@
 # SlowScan
 
+[![Build](https://github.com/prstoetzer/SlowScan/actions/workflows/build.yml/badge.svg)](https://github.com/prstoetzer/SlowScan/actions/workflows/build.yml)
+
 A native macOS SSTV transceiver: it sends and receives every common analog SSTV mode and controls your radio through Hamlib.
 
 - **Receive.** Pictures start automatically from the VIS header, MMSSTV's 16-bit and narrow headers, the AVT header, or from line-sync timing alone when the VIS was missed. Slant correction is automatic (a robust fit over every sync pulse), and AFC tracks tuning drift. Pictures paint live and are saved to a gallery. The MMSSTV FSK ID callsign is decoded and attached to each picture.
@@ -9,7 +11,7 @@ A native macOS SSTV transceiver: it sends and receives every common analog SSTV 
 
 ## Status
 
-This is an early release. The SSTV engine, the Hamlib client and `sstvcli` build and pass their tests, including encode → decode runs of every mode through noise, mistuning and clock skew, and runs against a real `rigctld`. The macOS app itself has not yet been built and run on a Mac, so expect some rough edges there. Bug reports are welcome.
+This is an early release. Every push is built and tested on GitHub's macOS 15 and macOS 26 runners. The checks cover the full test suite, including encode → decode runs of every mode through noise, mistuning and clock skew, and runs against a real `rigctld`. They also include a self-test of every mode and a launch of the app. SlowScan hasn't yet been used on the air with a real radio and sound card, so reports are welcome.
 
 ## Modes
 
@@ -78,7 +80,7 @@ Notes on a few modes:
 ## Requirements
 
 - macOS 14 Sonoma or later (Apple silicon or Intel)
-- Xcode 15 or later, or the Swift 5.9+ command-line tools
+- Xcode 16 or later, or its command-line tools
 - For radio control: [Hamlib](https://hamlib.github.io), installed with `brew install hamlib`. SlowScan looks for `rigctld` in `/opt/homebrew/bin`, `/usr/local/bin` and `/opt/local/bin`, or at a path you set.
 
 ## Build and run
@@ -91,6 +93,8 @@ open build/SlowScan.app
 ```
 
 `UNIVERSAL=1 Scripts/build-app.sh` builds an arm64 + x86_64 app. `SIGN_ID="Developer ID Application: …"` signs it with the hardened runtime, using `Scripts/SlowScan.entitlements` for microphone access.
+
+To try SlowScan without building it, open the latest successful [Build run](https://github.com/prstoetzer/SlowScan/actions/workflows/build.yml) and download **SlowScan.zip** from its Artifacts (you need to be signed in to GitHub). It's a universal app with an ad-hoc signature rather than a notarized one, so macOS blocks it the first time you open it. Then choose **Open Anyway** in System Settings › Privacy & Security.
 
 During development you can open `Package.swift` in Xcode and run the **SlowScan** scheme. Choose the Release configuration for full DSP speed. `swift run -c release SlowScan` also works from Terminal; in that case macOS asks for microphone permission on behalf of Terminal or Xcode instead of SlowScan.
 
