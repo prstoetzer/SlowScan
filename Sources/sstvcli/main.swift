@@ -271,6 +271,7 @@ func run() throws {
             }
         }
         print(failures == 0 ? "All modes passed." : "\(failures) failure(s).")
+        if failures > 0 { exit(1) }
 
     default:
         throw CLIError(description: "unknown command \(command)")

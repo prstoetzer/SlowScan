@@ -1,0 +1,96 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # macos-15 has the oldest Xcode GitHub still offers; macos-26 the newest.
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_INSTALL_CLEANUP: 1
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          xcrun --show-sdk-version
+          swift --version
+
+      - name: Install Hamlib
+        run: |
+          brew install hamlib
+          rigctld --version
+
+      - name: Build everything (release)
+        run: swift build -c release
+
+      - name: Run the tests
+        run: swift test
+
+      - name: Self-test every mode at 48 kHz
+        run: .build/release/sstvcli selftest --rate 48000
+
+      - name: Assemble SlowScan.app
+        run: |
+          Scripts/build-app.sh
+          plutil -lint build/SlowScan.app/Contents/Info.plist
+          codesign --verify --strict --verbose=2 build/SlowScan.app
+          codesign --display --entitlements - build/SlowScan.app
+
+      - name: Launch smoke test
+        run: |
+          open -n --stdout "$PWD/app.log" --stderr "$PWD/app.log" build/SlowScan.app
+          for i in $(seq 1 20); do pgrep -x SlowScan > /dev/null && break; sleep 1; done
+          sleep 20
+          screencapture -x "screenshot-${{ matrix.os }}.png" || true
+          if ! pgrep -x SlowScan > /dev/null; then
+            echo "::error::SlowScan quit or crashed within 20 seconds of launch"
+            cat app.log || true
+            report=$(ls -t ~/Library/Logs/DiagnosticReports/SlowScan* 2> /dev/null | head -1)
+            if [ -n "$report" ]; then head -150 "$report"; fi
+            exit 1
+          fi
+          echo "SlowScan is still running after 20 seconds."
+          pkill -x SlowScan || true
+          cat app.log || true
+
+      - name: Upload smoke-test screenshot and log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-test-${{ matrix.os }}
+          path: |
+            screenshot-*.png
+            app.log
+          if-no-files-found: ignore
+
+      - name: Zip SlowScan.app
+        if: matrix.os == 'macos-26'
+        run: ditto -c -k --keepParent build/SlowScan.app SlowScan.zip
+
+      - name: Upload SlowScan.app
+        if: matrix.os == 'macos-26'
+        uses: actions/upload-artifact@v7
+        with:
+          path: SlowScan.zip
+          archive: false
+          if-no-files-found: error
